@@ -1,0 +1,30 @@
+<main>
+  <h1>2048</h1>
+
+  <p class="status" role="status">
+    @switch (status()) {
+      @case ('WON') {
+        <strong class="won">You won!</strong>
+      }
+      @case ('LOST') {
+        <strong class="lost">Game over</strong>
+      }
+      @case ('IN_PROGRESS') {
+        Use the arrow keys to move the tiles.
+      }
+      @default {
+        Starting a new game…
+      }
+    }
+  </p>
+
+  @if (game(); as game) {
+    <app-board [board]="game.board" [attr.aria-busy]="pending()" />
+  }
+
+  @if (error(); as error) {
+    <p class="error" role="alert">{{ error }}</p>
+  }
+
+  <p class="hint">Reload the page to start a new game.</p>
+</main>
