@@ -9,14 +9,21 @@ main {
 }
 
 h1 {
-  margin: 0;
-  font-size: 3rem;
+  margin: 0 0 0.25rem;
+  font-size: 3.5rem;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  color: #1d1d1b;
+  /* Misregistered second ink layer. */
+  text-shadow: 4px 3px 0 #ff48b0;
 }
 
 app-board {
   width: 100%;
   display: flex;
   justify-content: center;
+  /* Room for the board's offset shadow. */
+  padding-right: 6px;
 }
 
 .status {
@@ -25,26 +32,34 @@ app-board {
   font-size: 1.125rem;
 }
 
+.won,
+.lost {
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
 .won {
-  color: #1e6b2f;
+  color: #00703c;
 }
 
 .lost {
-  color: #a3261b;
+  color: #c4122f;
 }
 
 .error {
   margin: 0;
   padding: 0.5rem 0.75rem;
   width: 100%;
-  border: 1px solid #a3261b;
+  border: 2px solid #1d1d1b;
   border-radius: 0.375rem;
-  background: #fdecea;
-  color: #7f1d14;
+  background: #ffe3ea;
+  color: #7a0019;
+  box-shadow: 3px 3px 0 #1d1d1b;
 }
 
 .hint {
   margin: 0;
   font-size: 0.875rem;
-  color: #5f5a4f;
+  color: #5a554c;
 }

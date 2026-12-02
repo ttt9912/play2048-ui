@@ -2,17 +2,21 @@
   display: block;
 }
 
+$ink: #1d1d1b;
+
 .board {
   display: grid;
   /* minmax(0, 1fr) keeps all tracks equal regardless of tile content, so cells stay square. */
   grid-template-columns: repeat(4, minmax(0, 1fr));
   grid-template-rows: repeat(4, minmax(0, 1fr));
   gap: 0.75rem;
-  padding: 0.75rem;
+  padding: 0.875rem;
   width: min(100%, 24rem);
   aspect-ratio: 1;
-  background: #bbada0;
+  background: #e8e0cf;
+  border: 3px solid $ink;
   border-radius: 0.5rem;
+  box-shadow: 6px 6px 0 $ink;
 }
 
 .row {
@@ -24,38 +28,48 @@
   place-items: center;
   min-width: 0;
   min-height: 0;
+  border: 2px dashed #b9ae98;
   border-radius: 0.375rem;
-  background: #cdc1b4;
   font-size: 2rem;
-  font-weight: 700;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
   user-select: none;
 }
 
-/* Default tile style (also used for values above 2048). Text colors meet WCAG AA contrast. */
+/* Flat "printed" tiles: ink outline + hard offset shadow. Default style is used above 2048.
+   All text colors meet WCAG AA (≥ 4.5:1). */
 .tile {
-  background: #3c3a32;
-  color: #ffffff;
+  border: 2px solid $ink;
+  background: $ink;
+  color: #ff48b0;
+  box-shadow: 3px 3px 0 $ink;
 }
 
 .long {
   font-size: 1.5rem;
 }
 
+// Riso inks: paper → yellow → pink → orange → green → blue → violet, with an inverted 2048.
 @each $value, $bg, $fg in (
-  (2, #eee4da, #3c3a32),
-  (4, #ede0c8, #3c3a32),
-  (8, #f2b179, #3c3a32),
-  (16, #f59563, #2b2924),
-  (32, #f67c5f, #1f1d18),
-  (64, #f65e3b, #1f1d18),
-  (128, #edcf72, #3c3a32),
-  (256, #edcc61, #3c3a32),
-  (512, #edc850, #3c3a32),
-  (1024, #edc53f, #3c3a32),
-  (2048, #edc22e, #3c3a32)
+  (2, #ffffff, $ink),
+  (4, #fff3b0, $ink),
+  (8, #ffe14d, $ink),
+  (16, #ffb3c7, $ink),
+  (32, #ff48b0, $ink),
+  (64, #ff6c2f, $ink),
+  (128, #7fd1ae, $ink),
+  (256, #00a95c, $ink),
+  (512, #3255a4, #ffffff),
+  (1024, #765ba7, #ffffff),
+  (2048, $ink, #ffe14d)
 ) {
   .tile[data-value='#{$value}'] {
     background: $bg;
     color: $fg;
   }
+}
+
+.tile[data-value='2048'] {
+  box-shadow: 3px 3px 0 #ff48b0;
 }

@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, Subject, of, throwError } from 'rxjs';
-import { DefaultService, Direction, Game, MoveRequest } from '../generated/api';
+import { DefaultService, Direction, Game, MoveRequest, Suggestion } from '../generated/api';
 import { GameComponent } from './game';
 
 const EMPTY_BOARD: Game['board'] = [
@@ -19,6 +19,7 @@ describe('GameComponent', () => {
   let api: {
     createGame: ReturnType<typeof vi.fn<() => Observable<Game>>>;
     makeMove: ReturnType<typeof vi.fn<(id: string, req: MoveRequest) => Observable<Game>>>;
+    getSuggestion: ReturnType<typeof vi.fn<(id: string) => Observable<Suggestion>>>;
   };
   let fixture: ComponentFixture<GameComponent>;
 
@@ -26,6 +27,7 @@ describe('GameComponent', () => {
     api = {
       createGame: vi.fn(() => created),
       makeMove: vi.fn(() => of(game())),
+      getSuggestion: vi.fn(() => of<Suggestion>({ direction: Direction.Up })),
     };
     TestBed.configureTestingModule({
       imports: [GameComponent],
@@ -176,5 +178,93 @@ describe('GameComponent', () => {
 
     const alert = (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]');
     expect(alert?.textContent).toContain('Conflict: Game is already over');
+  });
+
+  describe('suggestion', () => {
+    function suggestionText(): string {
+      return (fixture.nativeElement as HTMLElement).querySelector('app-suggestion')?.textContent ?? '';
+    }
+
+    async function toggleSuggestion(): Promise<void> {
+      const checkbox = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+        'app-suggestion input[type="checkbox"]',
+      );
+      checkbox!.click();
+      await fixture.whenStable();
+    }
+
+    it('loads a suggestion after the game is created', async () => {
+      await setup();
+
+      expect(api.getSuggestion).toHaveBeenCalledExactlyOnceWith('game-1');
+    });
+
+    it('loads a new suggestion after every move', async () => {
+      await setup();
+
+      press('ArrowLeft');
+      press('ArrowRight');
+
+      expect(api.getSuggestion).toHaveBeenCalledTimes(3);
+    });
+
+    it.each([Game.StatusEnum.Won, Game.StatusEnum.Lost])(
+      'does not load a suggestion after a move ends the game with %s',
+      async (status) => {
+        await setup();
+        api.makeMove.mockReturnValue(of(game(status)));
+
+        press('ArrowLeft');
+        await fixture.whenStable();
+
+        expect(api.getSuggestion).toHaveBeenCalledTimes(1);
+        expect(fixture.nativeElement.querySelector('app-suggestion')).toBeNull();
+      },
+    );
+
+    it('does not load a suggestion after a failed move', async () => {
+      await setup();
+      api.makeMove.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+
+      press('ArrowLeft');
+
+      expect(api.getSuggestion).toHaveBeenCalledTimes(1);
+    });
+
+    it('hides the suggestion until the control is switched on', async () => {
+      await setup();
+      expect(suggestionText()).not.toContain('Suggested move');
+
+      await toggleSuggestion();
+
+      expect(suggestionText()).toContain('Suggested move');
+      expect(suggestionText()).toContain('Up');
+    });
+
+    it('keeps showing the latest suggestion while the control is on', async () => {
+      await setup();
+      await toggleSuggestion();
+      api.getSuggestion.mockReturnValue(of<Suggestion>({ direction: Direction.Right }));
+
+      press('ArrowLeft');
+      await fixture.whenStable();
+
+      expect(suggestionText()).toContain('Right');
+    });
+
+    it('ignores a stale suggestion response after a newer one was requested', async () => {
+      const stale = new Subject<Suggestion>();
+      await setup();
+      await toggleSuggestion();
+      api.getSuggestion.mockReturnValueOnce(stale);
+      api.getSuggestion.mockReturnValueOnce(of<Suggestion>({ direction: Direction.Down }));
+
+      press('ArrowLeft');
+      press('ArrowRight');
+      stale.next({ direction: Direction.Left });
+      await fixture.whenStable();
+
+      expect(suggestionText()).toContain('Down');
+    });
   });
 });

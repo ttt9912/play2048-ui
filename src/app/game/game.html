@@ -20,6 +20,9 @@
 
   @if (game(); as game) {
     <app-board [board]="game.board" [attr.aria-busy]="pending()" />
+    @if (!isOver()) {
+      <app-suggestion [state]="suggestion()" [(visible)]="showSuggestion" />
+    }
   }
 
   @if (error(); as error) {

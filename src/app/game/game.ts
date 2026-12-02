@@ -1,7 +1,8 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, Subscription } from 'rxjs';
 import { BoardComponent } from '../board/board';
+import { SuggestionComponent, SuggestionState } from '../suggestion/suggestion';
 import { DefaultService, Direction, Game, ModelError } from '../generated/api';
 
 const KEY_TO_DIRECTION: Readonly<Record<string, Direction>> = {
@@ -14,7 +15,7 @@ const KEY_TO_DIRECTION: Readonly<Record<string, Direction>> = {
 /** Game screen: owns the game state and talks to the backend. */
 @Component({
   selector: 'app-game',
-  imports: [BoardComponent],
+  imports: [BoardComponent, SuggestionComponent],
   templateUrl: './game.html',
   styleUrl: './game.scss',
   host: {
@@ -23,16 +24,23 @@ const KEY_TO_DIRECTION: Readonly<Record<string, Direction>> = {
 })
 export class GameComponent implements OnInit {
   private readonly api = inject(DefaultService);
+  private suggestionRequest?: Subscription;
 
   protected readonly game = signal<Game | undefined>(undefined);
   protected readonly pending = signal(false);
   protected readonly error = signal<string | undefined>(undefined);
+  protected readonly suggestion = signal<SuggestionState>({ kind: 'loading' });
+  protected readonly showSuggestion = signal(false);
 
   protected readonly status = computed(() => this.game()?.status);
   protected readonly isOver = computed(() => {
     const status = this.status();
     return status === Game.StatusEnum.Won || status === Game.StatusEnum.Lost;
   });
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.suggestionRequest?.unsubscribe());
+  }
 
   ngOnInit(): void {
     this.request(this.api.createGame());
@@ -59,12 +67,33 @@ export class GameComponent implements OnInit {
         this.game.set(game);
         this.error.set(undefined);
         this.pending.set(false);
+        this.loadSuggestion(game);
       },
       error: (err: unknown) => {
         this.error.set(toErrorMessage(err));
         this.pending.set(false);
+        this.cancelSuggestion({ kind: 'unavailable' });
       },
     });
+  }
+
+  /** Loads the suggestion for a game that is still in progress; any older request is dropped. */
+  private loadSuggestion(game: Game): void {
+    if (game.status !== Game.StatusEnum.InProgress) {
+      this.cancelSuggestion({ kind: 'unavailable' });
+      return;
+    }
+    this.cancelSuggestion({ kind: 'loading' });
+    this.suggestionRequest = this.api.getSuggestion(game.id).subscribe({
+      next: ({ direction }) => this.suggestion.set({ kind: 'ready', direction }),
+      error: () => this.suggestion.set({ kind: 'unavailable' }),
+    });
+  }
+
+  private cancelSuggestion(next: SuggestionState): void {
+    this.suggestionRequest?.unsubscribe();
+    this.suggestionRequest = undefined;
+    this.suggestion.set(next);
   }
 }
 
