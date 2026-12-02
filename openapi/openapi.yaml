@@ -1,0 +1,156 @@
+openapi: 3.0.3
+info:
+  title: 2048 Game API
+  version: 1.0.0
+  description: |
+    The server owns the game state and the rules. 
+    The client renders the board and sends moves.
+
+servers:
+  - url: /api
+
+paths:
+  /games:
+    post:
+      operationId: createGame
+      summary: |
+        Start a new game
+      description: |
+        Creates a new game with status `IN_PROGRESS` on a 4×4 board.
+        The board starts with 2 to 8 tiles of value `2`, placed in random cells.
+        All other cells are empty (`null`).
+      responses:
+        '201':
+          description: |
+            Game created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Game'
+
+  /games/{gameId}/moves:
+    post:
+      operationId: makeMove
+      summary: |
+        Make a move
+      description: |
+        Makes a move and returns the updated game state.
+        A move that doesn't change the board does nothing: no tile spawns and the unchanged game is returned with 200.
+      parameters:
+        - $ref: '#/components/parameters/GameId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MoveRequest'
+      responses:
+        '200':
+          description: |
+            Game state after the move
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Game'
+        '400':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+
+  /games/{gameId}/suggestion:
+    get:
+      operationId: getSuggestion
+      summary: |
+        Get the best next move
+      parameters:
+        - $ref: '#/components/parameters/GameId'
+      responses:
+        '200':
+          description: |
+            Suggested move
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Suggestion'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+
+components:
+  parameters:
+    GameId:
+      name: gameId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  schemas:
+    Game:
+      type: object
+      required: [ id, board, status ]
+      properties:
+        id:
+          type: string
+          format: uuid
+        board:
+          $ref: '#/components/schemas/Board'
+        status:
+          type: string
+          enum: [ IN_PROGRESS, WON, LOST ]
+    Board:
+      description: |
+        4×4 grid as rows, top to bottom. Empty cells are `null`.
+      type: array
+      items:
+        type: array
+        items:
+          type: integer
+          nullable: true
+      example:
+        - [ null, null, 2, 2 ]
+        - [ null, 2, null, 2 ]
+        - [ null, null, null, null ]
+        - [ null, null, null, 2 ]
+
+    Direction:
+      type: string
+      enum: [ LEFT, RIGHT, UP, DOWN ]
+
+    MoveRequest:
+      type: object
+      required: [ direction ]
+      properties:
+        direction:
+          $ref: '#/components/schemas/Direction'
+
+    Suggestion:
+      type: object
+      required: [ direction ]
+      properties:
+        direction:
+          $ref: '#/components/schemas/Direction'
+
+    Error:
+      type: object
+      required: [ status, title ]
+      properties:
+        status:
+          type: integer
+        title:
+          type: string
+        detail:
+          type: string
+
+  responses:
+    Error:
+      description: |
+        400 invalid request, 404 game not found, 409 game is already over.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Error'
