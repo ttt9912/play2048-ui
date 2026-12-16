@@ -41,7 +41,7 @@ npm test
 npm run build
 ```
 
-## Build API
+## Build API from spec
 
 ```bash
 npm run api:generate
