@@ -19,11 +19,78 @@ h1 {
 }
 
 app-board {
+  position: relative;
   width: 100%;
   display: flex;
   justify-content: center;
   /* Room for the board's offset shadow. */
   padding-right: 6px;
+}
+
+/* Swipe feedback. State comes from the appSwipe directive (see swipe.ts). */
+
+// Bold arrow pointing up: pink misregistered layer, paper halo, ink stroke.
+$arrow-path: "<path d='M50 82V24M25 47l25-25 25 25'/>";
+
+@function arrow-svg($rotation) {
+  $rotate: "transform='rotate(#{$rotation} 50 50)'";
+  @return url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><g fill='none' stroke-linecap='square' stroke-linejoin='miter'><g transform='translate(5 4)'><g #{$rotate} stroke='%23ff48b0' stroke-width='14'>#{$arrow-path}</g></g><g #{$rotate} stroke='%23f4efe4' stroke-width='26'>#{$arrow-path}</g><g #{$rotate} stroke='%231d1d1b' stroke-width='14'>#{$arrow-path}</g></g></svg>");
+}
+
+@each $direction, $rotation, $x, $y in (up 0 0 -1, right 90 1 0, down 180 0 1, left 270 -1 0) {
+  app-board[data-swipe='#{$direction}'] {
+    --swipe-arrow: #{arrow-svg($rotation)};
+    --swipe-arrow-x: #{$x};
+    --swipe-arrow-y: #{$y};
+  }
+}
+
+app-board::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--swipe-arrow, none) center / 7rem no-repeat;
+  pointer-events: none;
+  opacity: 0;
+}
+
+app-board[data-swipe-state]::after {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The board follows the finger a little and springs back on release. */
+  app-board {
+    transform: translate(var(--swipe-x, 0px), var(--swipe-y, 0px));
+    transition: transform 220ms cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+
+  app-board.swiping {
+    transition: none;
+  }
+
+  app-board[data-swipe-state='preview']::after {
+    animation: swipe-arrow-in 120ms ease-out;
+  }
+
+  /* On release the arrow flicks away in the swipe direction. */
+  app-board[data-swipe-state='done']::after {
+    animation: swipe-arrow-out 300ms ease-in forwards;
+  }
+}
+
+@keyframes swipe-arrow-in {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
+@keyframes swipe-arrow-out {
+  to {
+    opacity: 0;
+    transform: translate(calc(var(--swipe-arrow-x) * 3rem), calc(var(--swipe-arrow-y) * 3rem));
+  }
 }
 
 .status {
