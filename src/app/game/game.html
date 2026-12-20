@@ -10,7 +10,7 @@
         <strong class="lost">Game over</strong>
       }
       @case ('IN_PROGRESS') {
-        Use the arrow keys to move the tiles.
+        Use the arrow keys or swipe the board to move the tiles.
       }
       @default {
         Starting a new game…
@@ -19,7 +19,7 @@
   </p>
 
   @if (game(); as game) {
-    <app-board [board]="game.board" [attr.aria-busy]="pending()" />
+    <app-board appSwipe [board]="game.board" [attr.aria-busy]="pending()" (swipe)="move($event)" />
     @if (!isOver()) {
       <app-suggestion [state]="suggestion()" [(visible)]="showSuggestion" />
     }

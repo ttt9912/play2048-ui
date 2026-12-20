@@ -70,6 +70,17 @@ describe('GameComponent', () => {
     expect(api.makeMove).toHaveBeenCalledExactlyOnceWith('game-1', { direction });
   });
 
+  it('sends a swipe on the board as a move', async () => {
+    await setup();
+    const board = (fixture.nativeElement as HTMLElement).querySelector('app-board')!;
+    const init = { pointerId: 1, isPrimary: true, bubbles: true };
+
+    board.dispatchEvent(new PointerEvent('pointerdown', { ...init, clientX: 100, clientY: 100 }));
+    board.dispatchEvent(new PointerEvent('pointerup', { ...init, clientX: 100, clientY: 20 }));
+
+    expect(api.makeMove).toHaveBeenCalledExactlyOnceWith('game-1', { direction: Direction.Up });
+  });
+
   it('ignores non-arrow keys', async () => {
     await setup();
 

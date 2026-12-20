@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, Subscription } from 'rxjs';
 import { BoardComponent } from '../board/board';
 import { SuggestionComponent, SuggestionState } from '../suggestion/suggestion';
+import { SwipeDirective } from '../swipe/swipe';
 import { DefaultService, Direction, Game, ModelError } from '../generated/api';
 
 const KEY_TO_DIRECTION: Readonly<Record<string, Direction>> = {
@@ -15,7 +16,7 @@ const KEY_TO_DIRECTION: Readonly<Record<string, Direction>> = {
 /** Game screen: owns the game state and talks to the backend. */
 @Component({
   selector: 'app-game',
-  imports: [BoardComponent, SuggestionComponent],
+  imports: [BoardComponent, SuggestionComponent, SwipeDirective],
   templateUrl: './game.html',
   styleUrl: './game.scss',
   host: {
@@ -52,7 +53,10 @@ export class GameComponent implements OnInit {
       return;
     }
     event.preventDefault();
+    this.move(direction);
+  }
 
+  protected move(direction: Direction): void {
     const game = this.game();
     if (!game || this.pending() || this.isOver()) {
       return;

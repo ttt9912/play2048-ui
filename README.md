@@ -1,6 +1,6 @@
 # Play 2048 UI
 
-Angular frontend for the 2048 game. Use the **arrow keys** to move the tiles.
+Angular frontend for the 2048 game. Use the **arrow keys** — or **swipe** the board on a touchscreen — to move the tiles.
 
 The game logic, the AI suggestion and the full documentation (rules, assumptions, Docker Compose setup
 for the whole stack) live in the backend repository: https://github.com/ttt9912/play2048-backend.
