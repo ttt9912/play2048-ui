@@ -40,3 +40,9 @@ The container serves the UI with nginx and forwards `/api/` requests to `BACKEND
 npm test
 npm run build
 ```
+
+## Build API from spec
+
+```bash
+npm run api:generate
+```
