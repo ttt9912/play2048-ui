@@ -28,6 +28,30 @@ describe('SuggestionComponent', () => {
     expect(await render({ kind: 'unavailable' }, true)).toContain('No suggestion available');
   });
 
+  it('keeps the previous suggestion while the next one loads', async () => {
+    await render({ kind: 'ready', direction: Direction.Left }, true);
+
+    fixture.componentRef.setInput('state', { kind: 'loading' });
+    await fixture.whenStable();
+
+    const text = (fixture.nativeElement as HTMLElement).querySelector('.text')!;
+    expect(text.textContent).toContain('Left');
+    expect(text.textContent).not.toContain('Thinking');
+    expect(text.getAttribute('aria-busy')).toBe('true');
+  });
+
+  it('drops the previous suggestion once none is available', async () => {
+    await render({ kind: 'ready', direction: Direction.Left }, true);
+
+    fixture.componentRef.setInput('state', { kind: 'loading' });
+    fixture.componentRef.setInput('state', { kind: 'unavailable' });
+    await fixture.whenStable();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.text')?.textContent).toContain(
+      'No suggestion available',
+    );
+  });
+
   it('updates the visible model when the checkbox is toggled', async () => {
     await render({ kind: 'loading' }, false);
     const checkbox = (fixture.nativeElement as HTMLElement).querySelector('input')!;

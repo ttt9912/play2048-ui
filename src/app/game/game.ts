@@ -1,6 +1,6 @@
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable, Subscription } from 'rxjs';
+import { Observable, Subscription, interval } from 'rxjs';
 import { BoardComponent } from '../board/board';
 import { SuggestionComponent, SuggestionState } from '../suggestion/suggestion';
 import { SwipeDirective } from '../swipe/swipe';
@@ -12,6 +12,9 @@ const KEY_TO_DIRECTION: Readonly<Record<string, Direction>> = {
   ArrowUp: Direction.Up,
   ArrowDown: Direction.Down,
 };
+
+/** Pace of "Complete": three suggested moves per second. */
+const COMPLETE_INTERVAL_MS = 1000 / 5;
 
 /** Game screen: owns the game state and talks to the backend. */
 @Component({
@@ -26,21 +29,29 @@ const KEY_TO_DIRECTION: Readonly<Record<string, Direction>> = {
 export class GameComponent implements OnInit {
   private readonly api = inject(DefaultService);
   private suggestionRequest?: Subscription;
+  private completeTimer?: Subscription;
 
   protected readonly game = signal<Game | undefined>(undefined);
   protected readonly pending = signal(false);
   protected readonly error = signal<string | undefined>(undefined);
   protected readonly suggestion = signal<SuggestionState>({ kind: 'loading' });
   protected readonly showSuggestion = signal(false);
+  /** True while "Complete" is playing suggested moves. */
+  protected readonly completing = signal(false);
 
   protected readonly status = computed(() => this.game()?.status);
   protected readonly isOver = computed(() => {
     const status = this.status();
     return status === Game.StatusEnum.Won || status === Game.StatusEnum.Lost;
   });
+  /** "Complete" is offered while suggestions are shown and the game is still running. */
+  protected readonly canComplete = computed(() => this.showSuggestion() && !this.isOver());
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.suggestionRequest?.unsubscribe());
+    inject(DestroyRef).onDestroy(() => {
+      this.suggestionRequest?.unsubscribe();
+      this.completeTimer?.unsubscribe();
+    });
   }
 
   ngOnInit(): void {
@@ -62,6 +73,35 @@ export class GameComponent implements OnInit {
       return;
     }
     this.request(this.api.makeMove(game.id, { direction }));
+  }
+
+  protected toggleComplete(): void {
+    if (this.completing()) {
+      this.stopCompleting();
+      return;
+    }
+    this.completing.set(true);
+    this.completeTimer = interval(COMPLETE_INTERVAL_MS).subscribe(() => this.playSuggestion());
+    this.playSuggestion();
+  }
+
+  /** One "Complete" tick: plays the current suggestion, or stops when there is nothing left to do. */
+  private playSuggestion(): void {
+    const suggestion = this.suggestion();
+    if (!this.canComplete() || suggestion.kind === 'unavailable') {
+      this.stopCompleting();
+      return;
+    }
+    // While the next suggestion is still loading (or a move is pending), wait for the next tick.
+    if (suggestion.kind === 'ready') {
+      this.move(suggestion.direction);
+    }
+  }
+
+  private stopCompleting(): void {
+    this.completeTimer?.unsubscribe();
+    this.completeTimer = undefined;
+    this.completing.set(false);
   }
 
   private request(call: Observable<Game>): void {

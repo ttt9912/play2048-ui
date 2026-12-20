@@ -21,7 +21,14 @@
   @if (game(); as game) {
     <app-board appSwipe [board]="game.board" [attr.aria-busy]="pending()" (swipe)="move($event)" />
     @if (!isOver()) {
-      <app-suggestion [state]="suggestion()" [(visible)]="showSuggestion" />
+      <div class="assist">
+        <app-suggestion [state]="suggestion()" [(visible)]="showSuggestion" />
+        @if (canComplete()) {
+          <button type="button" class="complete" (click)="toggleComplete()">
+            {{ completing() ? 'Stop' : 'Complete' }}
+          </button>
+        }
+      </div>
     }
   }
 

@@ -193,7 +193,9 @@ describe('GameComponent', () => {
 
   describe('suggestion', () => {
     function suggestionText(): string {
-      return (fixture.nativeElement as HTMLElement).querySelector('app-suggestion')?.textContent ?? '';
+      return (
+        (fixture.nativeElement as HTMLElement).querySelector('app-suggestion')?.textContent ?? ''
+      );
     }
 
     async function toggleSuggestion(): Promise<void> {
@@ -261,6 +263,137 @@ describe('GameComponent', () => {
       await fixture.whenStable();
 
       expect(suggestionText()).toContain('Right');
+    });
+
+    describe('complete', () => {
+      function completeButton(): HTMLButtonElement | null {
+        return (fixture.nativeElement as HTMLElement).querySelector('button.complete');
+      }
+
+      // Synchronous on purpose: whenStable() would wait for the fake "Complete" timer.
+      function clickComplete(): void {
+        completeButton()!.click();
+        fixture.detectChanges();
+      }
+
+      function switchOffSuggestion(): void {
+        (fixture.nativeElement as HTMLElement)
+          .querySelector<HTMLInputElement>('app-suggestion input[type="checkbox"]')!
+          .click();
+        fixture.detectChanges();
+      }
+
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      it('is only offered while suggestions are shown', async () => {
+        await setup();
+        expect(completeButton()).toBeNull();
+
+        await toggleSuggestion();
+        expect(completeButton()?.textContent?.trim()).toBe('Complete');
+
+        await toggleSuggestion();
+        expect(completeButton()).toBeNull();
+      });
+
+      it('plays the suggested move three times per second', async () => {
+        await setup();
+        await toggleSuggestion();
+        vi.useFakeTimers();
+
+        clickComplete();
+        expect(api.makeMove).toHaveBeenCalledExactlyOnceWith('game-1', { direction: Direction.Up });
+        expect(completeButton()?.textContent?.trim()).toBe('Stop');
+
+        vi.advanceTimersByTime(1000);
+        expect(api.makeMove).toHaveBeenCalledTimes(4);
+      });
+
+      it('plays the latest suggestion after each move', async () => {
+        await setup();
+        await toggleSuggestion();
+        api.getSuggestion.mockReturnValue(of<Suggestion>({ direction: Direction.Left }));
+        vi.useFakeTimers();
+
+        clickComplete();
+        vi.advanceTimersByTime(334);
+
+        expect(api.makeMove.mock.calls.map(([, req]) => req.direction)).toEqual([
+          Direction.Up,
+          Direction.Left,
+        ]);
+      });
+
+      it('waits while the next suggestion is still loading', async () => {
+        await setup();
+        await toggleSuggestion();
+        const next = new Subject<Suggestion>();
+        api.getSuggestion.mockReturnValue(next);
+        vi.useFakeTimers();
+
+        clickComplete();
+        vi.advanceTimersByTime(1000);
+        expect(api.makeMove).toHaveBeenCalledTimes(1);
+
+        next.next({ direction: Direction.Down });
+        vi.advanceTimersByTime(334);
+        expect(api.makeMove).toHaveBeenCalledTimes(2);
+        expect(api.makeMove).toHaveBeenLastCalledWith('game-1', { direction: Direction.Down });
+      });
+
+      it('stops once the game is over', async () => {
+        await setup();
+        await toggleSuggestion();
+        api.makeMove.mockReturnValueOnce(of(game())).mockReturnValue(of(game(Game.StatusEnum.Won)));
+        vi.useFakeTimers();
+
+        clickComplete();
+        vi.advanceTimersByTime(2000);
+
+        expect(api.makeMove).toHaveBeenCalledTimes(2);
+        expect(vi.getTimerCount()).toBe(0);
+      });
+
+      it('stops when a move fails', async () => {
+        await setup();
+        await toggleSuggestion();
+        api.makeMove.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+        vi.useFakeTimers();
+
+        clickComplete();
+        vi.advanceTimersByTime(2000);
+
+        expect(api.makeMove).toHaveBeenCalledTimes(1);
+        expect(vi.getTimerCount()).toBe(0);
+      });
+
+      it('stops when Stop is clicked', async () => {
+        await setup();
+        await toggleSuggestion();
+        vi.useFakeTimers();
+
+        clickComplete();
+        clickComplete();
+        vi.advanceTimersByTime(2000);
+
+        expect(api.makeMove).toHaveBeenCalledTimes(1);
+        expect(completeButton()?.textContent?.trim()).toBe('Complete');
+      });
+
+      it('stops when suggestions are switched off', async () => {
+        await setup();
+        await toggleSuggestion();
+        vi.useFakeTimers();
+
+        clickComplete();
+        switchOffSuggestion();
+        vi.advanceTimersByTime(2000);
+
+        expect(api.makeMove).toHaveBeenCalledTimes(1);
+        expect(vi.getTimerCount()).toBe(0);
+      });
     });
 
     it('ignores a stale suggestion response after a newer one was requested', async () => {
