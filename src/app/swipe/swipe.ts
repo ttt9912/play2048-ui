@@ -6,10 +6,6 @@ const MIN_DISTANCE = 30;
 /** Maximum angle in degrees between a swipe and its axis; more diagonal swipes are ignored. */
 const MAX_ANGLE_DEG = 30;
 const MAX_CROSS_RATIO = Math.tan((MAX_ANGLE_DEG * Math.PI) / 180);
-/** How far the host follows the finger, as a fraction of the drag distance… */
-const FOLLOW_RATIO = 0.25;
-/** …capped at this many pixels. */
-const MAX_FOLLOW = 14;
 /** How long the "done" state stays set after a swipe, for the release animation. */
 const DONE_DURATION_MS = 300;
 
@@ -23,8 +19,6 @@ interface Delta {
  * emits the swipe direction.
  *
  * It also exposes the gesture for styling, without imposing a look:
- * - `--swipe-x` / `--swipe-y`: a damped offset along the dominant axis while dragging;
- * - `.swiping`: set while a pointer is down;
  * - `data-swipe`: the direction (lowercase) once the drag is far enough to count;
  * - `data-swipe-state`: `preview` while dragging, `done` briefly after a swipe was emitted.
  *
@@ -35,9 +29,6 @@ interface Delta {
   selector: '[appSwipe]',
   host: {
     '[style.touch-action]': '"none"',
-    '[style.--swipe-x]': 'offset().x + "px"',
-    '[style.--swipe-y]': 'offset().y + "px"',
-    '[class.swiping]': 'delta() !== undefined',
     '[attr.data-swipe]': 'indicator()?.direction.toLowerCase() ?? null',
     '[attr.data-swipe-state]': 'indicator()?.state ?? null',
     '(pointerdown)': 'onPointerDown($event)',
@@ -53,24 +44,13 @@ export class SwipeDirective {
   private doneTimer?: ReturnType<typeof setTimeout>;
 
   /** Current drag distance; undefined when no gesture is in progress. */
-  protected readonly delta = signal<Delta | undefined>(undefined);
+  private readonly delta = signal<Delta | undefined>(undefined);
   /** Direction of the last emitted swipe, while its release animation runs. */
   private readonly done = signal<Direction | undefined>(undefined);
 
   private readonly direction = computed(() => {
     const delta = this.delta();
     return delta ? toDirection(delta) : undefined;
-  });
-
-  protected readonly offset = computed(() => {
-    const delta = this.delta();
-    if (!delta) {
-      return { x: 0, y: 0 };
-    }
-    const follow = (d: number) => Math.sign(d) * Math.min(Math.abs(d) * FOLLOW_RATIO, MAX_FOLLOW);
-    return Math.abs(delta.dx) > Math.abs(delta.dy)
-      ? { x: follow(delta.dx), y: 0 }
-      : { x: 0, y: follow(delta.dy) };
   });
 
   protected readonly indicator = computed(() => {

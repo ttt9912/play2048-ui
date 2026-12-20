@@ -97,61 +97,56 @@ describe('SwipeDirective', () => {
     function state(): Record<string, string | null> {
       fixture.detectChanges();
       return {
-        x: el.style.getPropertyValue('--swipe-x'),
-        y: el.style.getPropertyValue('--swipe-y'),
-        swiping: String(el.classList.contains('swiping')),
         swipe: el.getAttribute('data-swipe'),
         phase: el.getAttribute('data-swipe-state'),
       };
     }
 
+    const idle = { swipe: null, phase: null };
+
     it('is idle by default', () => {
-      expect(state()).toEqual({ x: '0px', y: '0px', swiping: 'false', swipe: null, phase: null });
+      expect(state()).toEqual(idle);
     });
 
-    it('follows the drag along the dominant axis without a direction while too short', () => {
+    it('never moves the host while dragging', () => {
+      pointer('pointerdown', 100, 100);
+      pointer('pointermove', 100, 200);
+      fixture.detectChanges();
+
+      expect(el.style.transform).toBe('');
+    });
+
+    it('shows no direction while the drag is too short', () => {
       pointer('pointerdown', 100, 100);
       pointer('pointermove', 80, 104);
 
-      expect(state()).toEqual({ x: '-5px', y: '0px', swiping: 'true', swipe: null, phase: null });
+      expect(state()).toEqual(idle);
     });
 
-    it('previews the direction once the drag is long enough, capping the follow offset', () => {
+    it('previews the direction once the drag is long enough', () => {
       pointer('pointerdown', 100, 100);
       pointer('pointermove', 110, 200);
 
-      expect(state()).toEqual({
-        x: '0px',
-        y: '14px',
-        swiping: 'true',
-        swipe: 'down',
-        phase: 'preview',
-      });
+      expect(state()).toEqual({ swipe: 'down', phase: 'preview' });
     });
 
-    it('springs back and briefly marks the swipe as done on release', () => {
+    it('briefly marks the swipe as done on release', () => {
       vi.useFakeTimers();
       pointer('pointerdown', 100, 100);
       pointer('pointermove', 40, 100);
       pointer('pointerup', 40, 100);
 
-      expect(state()).toEqual({
-        x: '0px',
-        y: '0px',
-        swiping: 'false',
-        swipe: 'left',
-        phase: 'done',
-      });
+      expect(state()).toEqual({ swipe: 'left', phase: 'done' });
 
       vi.advanceTimersByTime(300);
-      expect(state()).toEqual({ x: '0px', y: '0px', swiping: 'false', swipe: null, phase: null });
+      expect(state()).toEqual(idle);
     });
 
     it('shows no direction while the drag is too diagonal', () => {
       pointer('pointerdown', 100, 100);
       pointer('pointermove', 160, 150);
 
-      expect(state()).toMatchObject({ swiping: 'true', swipe: null, phase: null });
+      expect(state()).toEqual(idle);
     });
 
     it('clears everything when the gesture is cancelled', () => {
@@ -159,7 +154,7 @@ describe('SwipeDirective', () => {
       pointer('pointermove', 100, 30);
       pointer('pointercancel', 100, 30);
 
-      expect(state()).toEqual({ x: '0px', y: '0px', swiping: 'false', swipe: null, phase: null });
+      expect(state()).toEqual(idle);
     });
   });
 });
